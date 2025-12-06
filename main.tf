@@ -29,7 +29,7 @@ resource "aws_security_group" "lb_security_group" {
 }
 
 resource "aws_security_group_rule" "ingress_lb" {
-  count            = var.lb_with_security_group ? 1 : 0
+  count            = (length(var.cidrs) > 0 || length(var.ipv6_cidrs) > 0) && var.lb_with_security_group ? 1 : 0
   description      = "Incoming traffic to bastion lb"
   type             = "ingress"
   from_port        = var.public_ssh_port
@@ -174,6 +174,18 @@ data "aws_iam_policy_document" "bastion_host_policy_document" {
       "s3:GetObject"
     ]
     resources = ["${aws_s3_bucket.bucket.arn}/public-keys/*"]
+  }
+
+  dynamic "statement" {
+    for_each = var.bucket_packagedir.enable && var.bucket_packagedir.prefix != "" ? [1] : []
+
+    content {
+      actions = [
+        "s3:GetObject"
+      ]
+
+      resources = ["${aws_s3_bucket.bucket.arn}/${var.bucket_packagedir.prefix}*"]
+    }
   }
 
   statement {
@@ -359,6 +371,17 @@ resource "aws_autoscaling_group" "bastion_auto_scaling_group" {
   min_size         = var.bastion_instance_count
   desired_capacity = var.bastion_instance_count
 
+  max_instance_lifetime = var.max_instance_lifetime
+
+  dynamic "instance_maintenance_policy" {
+    for_each = var.max_instance_lifetime > 0 ? [true] : []
+    content {
+      min_healthy_percentage = 100
+      max_healthy_percentage = 100
+    }
+
+  }
+
   vpc_zone_identifier = var.auto_scaling_group_subnets
 
   default_cooldown          = 180
@@ -374,7 +397,7 @@ resource "aws_autoscaling_group" "bastion_auto_scaling_group" {
   ]
 
   dynamic "tag" {
-    for_each = var.tags
+    for_each = var.asg_tags
 
     content {
       key                 = tag.key

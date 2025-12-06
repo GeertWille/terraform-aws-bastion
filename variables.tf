@@ -102,6 +102,36 @@ variable "bucket_versioning" {
   description = "Enable bucket versioning or not"
 }
 
+variable "bucket_key_enabled" {
+  type        = bool
+  default     = false
+  description = "Whether or not to use Amazon S3 Bucket Keys for SSE-KMS"
+}
+
+variable "bucket_logging" {
+  type = object({
+    target_bucket = optional(string, "")
+    target_prefix = optional(string, "")
+    target_object_key_format = optional(object({
+      partitioned_prefix = optional(object({
+        partition_date_source = string
+      }))
+      simple_prefix = optional(bool, false)
+    }))
+  })
+  default     = {}
+  description = "Map containing access bucket logging configuration"
+}
+
+variable "bucket_packagedir" {
+  type = object({
+    enable = optional(bool, false)
+    prefix = optional(string, "packages/")
+  })
+  default     = {}
+  description = "Whether to enable a package directory in the bastion S3 bucket"
+}
+
 variable "cidrs" {
   type        = list(string)
   description = "List of CIDRs that can access the bastion. Default: 0.0.0.0/0"
@@ -256,6 +286,12 @@ variable "tags" {
   description = "A mapping of tags to assign"
 }
 
+variable "asg_tags" {
+  type        = map(string)
+  default     = {}
+  description = "A mapping of tags to assign to the ASG"
+}
+
 variable "use_imds_v2" {
   type        = bool
   description = "Use (IMDSv2) Instance Metadata Service V2"
@@ -317,4 +353,10 @@ variable "use_target_group_name_prefix" {
   description = "Configure target group 'name_prefix' instead of 'name'. This resolves issues where, if the `public_ssh_port` changes, another target group cannot be created with the same name."
   type        = bool
   default     = false
+}
+
+variable "max_instance_lifetime" {
+  type        = number
+  default     = 0
+  description = "Maximum instance lifetime in seconds. 0 means no limit."
 }
